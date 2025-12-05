@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Interactive MCQ Quiz — Hydraulics, Propulsion & EV</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--success:#16a34a;--danger:#ef4444}
+    *{box-sizing:border-box;font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,#041023 0%, #0b1220 60%);color:#fff;display:flex;align-items:center;justify-content:center;padding:20px}
+    .app{width:100%;max-width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));border-radius:12px;padding:22px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    header{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700;color:#021024}
+    h1{font-size:18px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .card{background:var(--card);border-radius:10px;padding:18px;margin-top:14px;position:relative;overflow:hidden}
+    .question-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+    .qcount{color:var(--muted);font-size:13px}
+    .progress{height:8px;background:rgba(255,255,255,0.04);border-radius:8px;width:60%;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7c3aed);width:0%;transition:width 450ms cubic-bezier(.2,.9,.3,1)}
+
+    .question{font-size:17px;line-height:1.4;margin:8px 0 16px}
+    .options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .opt{background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);padding:12px;border-radius:8px;cursor:pointer;transition:transform 180ms ease, box-shadow 180ms ease, background 180ms;display:flex;align-items:flex-start;gap:10px;color:#fff}
+    .opt:hover{transform:translateY(-4px);box-shadow:0 8px 20px rgba(2,6,23,0.6)}
+    .opt.disabled{cursor:default;opacity:0.9}
+    .opt .letter{width:28px;height:28px;border-radius:6px;background:rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center;font-weight:700}
+    .opt .text{flex:1}
+
+    .opt.correct{border-color:rgba(22,163,74,0.9);background:linear-gradient(90deg, rgba(16,185,129,0.12), rgba(16,185,129,0.02));}
+    .opt.wrong{border-color:rgba(239,68,68,0.9);background:linear-gradient(90deg, rgba(239,68,68,0.06), rgba(239,68,68,0.01));}
+    .controls{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}
+    .btn{background:var(--accent);border:none;color:#021024;padding:10px 14px;border-radius:8px;font-weight:700;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    .small{font-size:13px;color:var(--muted)}
+
+    .scorebox{display:flex;gap:14px;align-items:center}
+    .score{background:rgba(255,255,255,0.03);padding:10px 12px;border-radius:8px;color:#fff}
+    .review{margin-top:14px;padding:12px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));font-size:14px;color:var(--muted)}
+
+    /* Login overlay */
+    .overlay{position:fixed;inset:0;background:linear-gradient(180deg, rgba(2,6,23,0.8), rgba(2,6,23,0.9));display:flex;align-items:center;justify-content:center;z-index:9999}
+    .login-card{background:linear-gradient(180deg,#071428,#071828);padding:28px;border-radius:12px;box-shadow:0 12px 40px rgba(2,6,23,0.7);width:360px;max-width:90%}
+    .login-card h2{margin:0 0 8px;color:#fff}
+    .login-card p{margin:0 0 16px;color:var(--muted);font-size:14px}
+    .login-card input{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#fff;margin-bottom:12px}
+    .login-card .hint{font-size:12px;color:var(--muted)}
+    .shake{animation:shake .36s}
+    @keyframes shake{0%{transform:translateX(0)}20%{transform:translateX(-8px)}60%{transform:translateX(8px)}100%{transform:translateX(0)}}
+
+    /* subtle entry animation */
+    .card{transform-origin:top center;animation:cardIn .42s cubic-bezier(.2,.9,.3,1)}
+    @keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.995)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+    /* responsive */
+    @media (max-width:720px){.options{grid-template-columns:1fr}.progress{width:40%}}
+  </style>
+</head>
+<body>
+
+  <!-- Login overlay (password protected) -->
+  <div class="overlay" id="overlay">
+    <div class="login-card" id="loginCard">
+      <h2>Enter password to access quiz</h2>
+      <p>Protected content — please enter the password.</p>
+      <input id="pwdInput" type="password" placeholder="Password" autocomplete="off" />
+      <button class="btn" id="pwdBtn">Unlock</button>
+      <div class="hint" style="margin-top:10px">Hint: ask the owner if you don't have the password.</div>
+    </div>
+  </div>
+
+  <div class="app" id="app" style="display:none">
+    <header>
+      <div class="logo">QZ</div>
+      <div>
+        <h1>Interactive MCQ Quiz — Hydraulics • Propulsion • EV</h1>
+        <p class="lead">Choose the option (click). Immediate feedback, progress, and final score. Options are exactly as in your PDFs.</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="question-meta">
+        <div class="qcount" id="qcount">Question 1 of 120</div>
+        <div class="progress" title="progress">
+          <i id="progbar"></i>
+        </div>
+      </div>
+
+      <div class="question" id="question">Loading...</div>
+
+      <div class="options" id="options"></div>
+
+      <div class="controls">
+        <div class="scorebox">
+          <div class="small">Score</div>
+          <div class="score" id="score">0</div>
+        </div>
+
+        <div style="display:flex;gap:8px">
+          <button class="btn ghost" id="prevBtn">Prev</button>
+          <button class="btn ghost" id="nextBtn">Next</button>
+          <button class="btn" id="finishBtn">Finish</button>
+        </div>
+      </div>
+
+      <div class="review" id="review" style="display:none"></div>
+    </div>
+  </div>
+
+  <script>
+    // Password (as provided) — client-side protection. Note: client-side protection is not fully secure.
+    const PASSWORD = 'Magar2.0';
+
+    const overlay = document.getElementById('overlay');
+    const app = document.getElementById('app');
+    const pwdInput = document.getElementById('pwdInput');
+    const pwdBtn = document.getElementById('pwdBtn');
+    const loginCard = document.getElementById('loginCard');
+
+    function unlock(){
+      const val = pwdInput.value;
+      if(val === PASSWORD){
+        // store session flag
+        try{ sessionStorage.setItem('quiz_unlocked','1'); }catch(e){}
+        overlay.style.display = 'none';
+        app.style.display = 'block';
+        // focus first interactive element
+        setTimeout(()=>{ document.getElementById('options').focus(); },200);
+      } else {
+        // shake and clear
+        loginCard.classList.remove('shake');
+        void loginCard.offsetWidth; // trigger reflow
+        loginCard.classList.add('shake');
+        pwdInput.value = '';
+        pwdInput.focus();
+      }
+    }
+
+    pwdBtn.addEventListener('click', unlock);
+    pwdInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') unlock(); });
+
+    // if already unlocked in this session, skip
+    try{ if(sessionStorage.getItem('quiz_unlocked')==='1'){ overlay.style.display='none'; app.style.display='block'; } }catch(e){}
+
+    // --- Quiz code ---
+    const questions = [
+      // UNIT 4 (1-38) — Hydraulics & Pneumatics
+      {q:"Pascal’s Law states that pressure applied to a confined fluid is transmitted", opts:["Equally in all directions","Only upward","Only downward","Only in the direction of flow"], a:0},
+      {q:"The basic principle of hydraulic systems is based on", opts:["Bernoulli’s theorem","Pascal’s Law","Boyle’s Law","Newton’s Law"], a:1},
+      {q:"Pressure in a hydraulic system is measured in", opts:["Newton","Watt","Joule","Pascal"], a:3},
+      {q:"Which of the following is a disadvantage of hydraulic systems?", opts:["Leakage problems","High power density","Smooth operation","Easy control"], a:0},
+      {q:"The unit of flow rate in hydraulics is", opts:["Pascal","Litre/minute","Newton-metre","Ampere"], a:1},
+      {q:"The hydraulic system converts", opts:["Electrical energy → kinetic","Chemical → thermal","Mechanical → hydraulic → mechanical","Thermal → electrical"], a:2},
+      {q:"The main fluid used in hydraulics is", opts:["Air","Oil","Water","Steam"], a:1},
+      {q:"The main function of a hydraulic pump is to", opts:["Store energy","Create flow","Create pressure","Control direction"], a:1},
+      {q:"The type of pump that delivers constant flow regardless of pressure is", opts:["Variable displacement pump","Axial pump","Centrifugal pump","Positive displacement pump"], a:3},
+      {q:"A gear pump is an example of", opts:["Positive displacement pump","Non-positive displacement pump","Centrifugal pump","Variable speed pump"], a:0},
+      {q:"Which component converts hydraulic energy into mechanical motion?", opts:["Pump","Actuator","Reservoir","Filter"], a:1},
+      {q:"The device used to control pressure in a hydraulic circuit is called", opts:["Flow control valve","Directional valve","Pressure relief valve","Check valve"], a:2},
+      {q:"The hydraulic actuator that produces rotary motion is called", opts:["Piston cylinder","Hydraulic motor","Accumulator","Pump"], a:1},
+      {q:"The function of a check valve is to", opts:["Allow flow in both directions","Store fluid","Regulate pressure","Allow flow in one direction only"], a:3},
+      {q:"Flow control valves are used to control", opts:["Pressure","Flow rate","Direction","Fluid contamination"], a:1},
+      {q:"Pneumatic systems use which fluid medium?", opts:["Oil","Air","Water","Steam"], a:1},
+      {q:"The main component that supplies compressed air is", opts:["Actuator","Filter","Compressor","Valve"], a:2},
+      {q:"The main advantage of pneumatic systems is", opts:["High leakage","Clean operation","Low speed","High noise"], a:1},
+      {q:"The most commonly used compressor in pneumatic systems is", opts:["Centrifugal compressor","Reciprocating compressor","Rotary vane compressor","Screw compressor"], a:1},
+      {q:"The function of an air receiver is to", opts:["Store compressed air","Increase pressure","Filter air","Generate flow"], a:0},
+      {q:"FRL unit stands for", opts:["Filter, Regulator, Lubricator","Flow, Regulate, Load","Filter, Restrict, Limit","Feed, Regulate, Lubricate"], a:0},
+      {q:"Pneumatic cylinders provide", opts:["Rotational motion","Linear motion","Oscillatory motion","None"], a:1},
+      {q:"The air compressor converts", opts:["Hydraulic → pneumatic","Electrical → hydraulic","Mechanical → pressure energy of air","None"], a:2},
+      {q:"Directional control valves are identified by", opts:["Number of ports and positions","Pressure rating only","Flow rate","Actuator type"], a:0},
+      {q:"A 4/3 DCV has", opts:["4 ports & 3 positions","3 ports & 4 positions","2 ports & 3 positions","3 ports & 2 positions"], a:0},
+      {q:"A solenoid-operated DCV is controlled by", opts:["Fluid pressure","Mechanical lever","Electrical signal","Air pilot"], a:2},
+      {q:"The function of a flow control valve is to control", opts:["Speed of actuator","Pressure only","Direction","Temperature"], a:0},
+      {q:"The double-acting cylinder moves in both directions using", opts:["Spring return","Air pressure on both sides","Gravity","Manual force"], a:1},
+      {q:"Which valve maintains system pressure below a set limit?", opts:["Flow control valve","Pressure relief valve","Sequence valve","Shuttle valve"], a:1},
+      {q:"Hydraulic systems are widely used in", opts:["Textile industries only","Heavy machinery and mobile equipment","Small toys","None"], a:1},
+      {q:"Pneumatic systems are mainly used in", opts:["Automotive brakes, packaging","Marine propulsion","Refrigeration systems","Boilers"], a:0},
+      {q:"The hydraulic brake system works on", opts:["Pascal’s Law","Bernoulli’s principle","Newton’s Law","Archimedes’ principle"], a:0},
+      {q:"Which system is more suitable for precise control and high load capacity?", opts:["Pneumatic","Hydraulic","Electrical","Manual"], a:1},
+      {q:"Pneumatics is preferred where", opts:["Clean environment & fast operation","Heavy load lifting","Submerged applications","High pressure transmission"], a:0},
+      {q:"The actuator used in excavators is", opts:["Pneumatic cylinder","Hydraulic cylinder","Electric motor","Stepper motor"], a:1},
+      {q:"Pneumatic automation is widely used in", opts:["CNC machining","Pick and place robots","Hydraulic presses","Excavators"], a:1},
+      {q:"The main safety device in a hydraulic circuit is", opts:["Pressure relief valve","Check valve","Filter","Accumulator"], a:0},
+      {q:"Fluid power systems combine", opts:["Electrical and mechanical power only","Hydraulic and pneumatic power transmission","Fluid mechanics and energy conversion principles","Thermal and chemical energy"], a:2},
+
+      // UNIT 5 (1-40) — Vehicle Propulsion System
+      {q:"Which of the following is NOT a vehicle propulsion type?", opts:["ICE","Hybrid","Electric","Photovoltaic combustion engine"], a:3},
+      {q:"A Battery Electric Vehicle (BEV) uses", opts:["Only IC engine","Only electric motor","IC engine + motor","Fuel cell only"], a:1},
+      {q:"A Plug-in Hybrid Electric Vehicle (PHEV) differs from HEV by", opts:["Larger battery capacity","Ability to charge from grid","No IC engine","Both a & b"], a:3},
+      {q:"A BEV energy source is primarily", opts:["Petrol","Diesel","Battery","LPG"], a:2},
+      {q:"A Fuel Cell Electric Vehicle (FCEV) uses", opts:["Hydrogen + Fuel cell","CNG engine","Diesel generator","Petrol engine"], a:0},
+      {q:"Toyota Prius uses", opts:["Series","Parallel","Power-split (Series-parallel)","None"], a:2},
+      {q:"Propulsion type with zero tailpipe emissions", opts:["Diesel","CNG","BEV","Hybrid"], a:2},
+      {q:"SI engine fuel is ignited by", opts:["Compression","Spark plug","Glow plug","Self-ignition"], a:1},
+      {q:"CI engine works on", opts:["Otto cycle","Modified Atkinson","Diesel cycle","Rankine"], a:2},
+      {q:"Diesel ignition occurs due to", opts:["Spark","Combustion chamber heat","High compression temperature","Exhaust"], a:2},
+      {q:"SI engine compression ratio", opts:["6–8","6–10","14–22","25–30"], a:1},
+      {q:"CI engine compression ratio", opts:["5–10","10–14","16–20","2–4"], a:2},
+      {q:"SI engines use", opts:["Carburetor or injectors","High-pressure nozzle","Diesel pump","Glow plug"], a:0},
+      {q:"CI engines use", opts:["Spark plug","Carburetor","High pressure fuel injection","Throttle valve"], a:2},
+      {q:"Diesel engines have higher efficiency due to", opts:["Low compression","High compression & lean mix","Rich mix","Spark ignition"], a:1},
+      {q:"CI engine torque is", opts:["Low","Zero","Same","High"], a:3},
+      {q:"Clutch function", opts:["Increase torque","Connect/disconnect engine from transmission","Reduce noise","Inject fuel"], a:1},
+      {q:"Gearbox provides", opts:["Variable torque & speed","Constant speed","Combustion","AFR"], a:0},
+      {q:"Differential allows", opts:["Fuel control","Braking","Wheel speed difference","Cooling"], a:2},
+      {q:"CVT stands for", opts:["Constant Velocity","Continuously Variable Transmission","Constant Volume Turbine","None"], a:1},
+      {q:"EV wheel torque controlled by", opts:["Motor controller (inverter)","Carburetor","Gearbox","Clutch"], a:0},
+      {q:"Final drive transfers power to", opts:["Crankshaft","Driveshaft","Differential","Wheels"], a:3},
+      {q:"Most EVs use", opts:["Multi-speed","Single-speed reduction gear","6-speed","CVT"], a:1},
+      {q:"EV transmission efficiency", opts:["10–20%","30–40%","80–95%","50–60%"], a:2},
+      {q:"Regenerative braking converts", opts:["Heat → motion","Electricity → heat","Kinetic → electrical","Voltage → speed"], a:2},
+      {q:"Petrol octane measures", opts:["Viscosity","Anti-knock quality","Color","Cost"], a:1},
+      {q:"CNG mainly contains", opts:["Methane","Ethane","Propane","Hydrogen"], a:0},
+      {q:"Hydrogen has", opts:["High energy per kg","Low","Negative","Zero emissions combustion"], a:0},
+      {q:"CNG is stored at", opts:["1–2 bar","50 bar","200–250 bar","1000 bar"], a:2},
+      {q:"Diesel engines produce more", opts:["CO","PM","HC","None"], a:1},
+      {q:"Petrol has higher", opts:["Density","Cetane","Volatility","Sulfur"], a:2},
+      {q:"CNG advantages", opts:["Low cost","Low emissions","Low knock","All of the above"], a:3},
+      {q:"Catalytic converter reduces", opts:["CO, HC, NOx","PM","Sox","CO₂"], a:0},
+      {q:"DPF removes", opts:["CO","NOx","PM","HC"], a:2},
+      {q:"SCR uses", opts:["Urea (AdBlue)","Diesel","Water","Hydrogen"], a:0},
+      {q:"BS6 ≈", opts:["Euro 2","Euro 3","Euro 4","Euro 6"], a:3},
+      {q:"Catalyst coating", opts:["Iron","Platinum, Palladium, Rhodium","Nickel","Zinc"], a:1},
+      {q:"OBD stands for", opts:["On-Board Diagnostics","Over-Boost Device","On-Brake Detection","None"], a:0},
+      {q:"HC emissions mainly from", opts:["Complete combustion","Unburned fuel","Exhaust gas","High temp"], a:1},
+      {q:"BS-VI introduced", opts:["High sulfur fuel","Low sulfur fuel (10 ppm)","High NOx limits","No catalytic converters"], a:1},
+
+      // UNIT 6 (1-40) — Electrical Vehicles
+      {q:"The main energy source in a BEV is", opts:["Fuel tank","Carburetor","Battery pack","Alternator"], a:2},
+      {q:"The component responsible for converting DC from the battery to AC for the motor is", opts:["DC-DC converter","Inverter","Charger","Motor controller"], a:1},
+      {q:"Which motor is most commonly used in modern EVs for traction?", opts:["DC series motor","Permanent Magnet Synchronous Motor (PMSM)","Stepper motor","Universal motor"], a:1},
+      {q:"What does the traction motor do in an EV?", opts:["Charge the battery","Filter emissions","Convert electrical energy to mechanical energy","Reduce voltage"], a:2},
+      {q:"The controller in an EV primarily regulates", opts:["Speed and torque of the motor","Brake fluid pressure","Air-fuel mixture","Exhaust emissions"], a:0},
+      {q:"Which subsystem manages high-voltage distribution in an EV?", opts:["HVAC","Transmission","Telematics","Power electronics unit"], a:3},
+      {q:"Regenerative braking converts", opts:["Fuel to mechanical energy","Heat to fuel","Kinetic energy to electrical energy","Sound to electrical energy"], a:2},
+      {q:"The DC-DC converter in EVs converts", opts:["AC to DC","DC to 230 V AC","DC to AC","HV DC to 12 V DC"], a:3},
+      {q:"Which battery type has the highest energy density?", opts:["Lead-acid","Ni-MH","Li-ion","Zinc-air"], a:2},
+      {q:"Ni-MH batteries were widely used in", opts:["Toyota Prius","Tesla Model S","Nissan Leaf","MG ZS EV"], a:0},
+      {q:"Lead-acid battery nominal cell voltage", opts:["1.2 V","2.4 V","2.0 V","3.7 V"], a:2},
+      {q:"Li-ion batteries require", opts:["No monitoring","Equalization charge only","Frequent water addition","Special charging profile and protection"], a:3},
+      {q:"NiMH batteries major disadvantage", opts:["High energy density","High self-discharge","High voltage","Low temperature performance"], a:1},
+      {q:"The electrolyte in Li-ion batteries is usually", opts:["Organic solvent + Li salt","Water-based","Sulfuric acid","Hydroxide solution"], a:0},
+      {q:"What technique ensures all cells reach equal voltage?", opts:["Cell balancing","Filtering","Cooling","Switching"], a:0},
+      {q:"A BMS measures", opts:["Exhaust gases","Cell voltage and temperature","Tire pressure","Road slope"], a:1},
+      {q:"SOC stands for", opts:["System Operating Code","Standard Operating Condition","State of Cooling","State of Charge"], a:3},
+      {q:"BMS communication commonly uses", opts:["Wi-Fi","Bluetooth","CAN","NFC"], a:2},
+      {q:"PMSM motors are widely used due to", opts:["Low torque","High noise","High efficiency & torque density","Complex cooling"], a:2},
+      {q:"Induction motor rotor type", opts:["Squirrel-cage","Magnet rotor","Wound rotor","Slotted rotor"], a:0},
+      {q:"Regenerative braking is easier in", opts:["Universal motors","PMSM & induction motors","Stepper motors","Wound DC motors"], a:1},
+      {q:"Motor speed is controlled by", opts:["Torque only","Rotor inertia","Number of poles only","Frequency"], a:3},
+      {q:"Which motor has high starting torque?", opts:["Stepper motor","Induction motor","Servo motor","Synchronous reluctance motor"], a:1},
+      {q:"Slow charging level", opts:["AC Level 1 or 2","DC 150 kW","Wireless charging","Ultra-fast"], a:0},
+      {q:"Fast charging uses", opts:["AC supply","DC supply","Hydrogen","Solar only"], a:1},
+      {q:"CHAdeMO was developed by", opts:["India","Europe","Japan","USA"], a:2},
+      {q:"Typical AC home charger rating", opts:["1 kW","3–7 kW","50 kW","350 kW"], a:1},
+      {q:"EVs have higher efficiency because", opts:["Fewer energy conversion losses","More gears","High exhaust heat","Fuel combustion"], a:0},
+      {q:"Regenerative braking improves", opts:["Pollution","Battery weight","Noise","Energy efficiency"], a:3},
+      {q:"EVs reduce urban pollution by eliminating", opts:["NOx and PM emissions","CO2 capture","Hydrogen leakage","Fuel vaporization"], a:0},
+      {q:"EV motors are efficient up to", opts:["85–95%","40%","30%","50%"], a:0},
+      {q:"FAME stands for", opts:["Full Auto Mission","Faster Adoption and Manufacturing of Electric Vehicles","Fast Motor Engineering","Fuel Alternative Mission"], a:1},
+      {q:"FAME-II focuses on", opts:["Coal plants","IC engines","Metal mining","Electric mobility"], a:3},
+      {q:"Carbon credits are given for", opts:["Reducing emissions","Selling IC engines","Increasing noise","Importing batteries"], a:0},
+      {q:"Lithium battery disposal requires", opts:["Controlled recycling","Open land dumping","Incineration","Domestic sewage system"], a:0},
+      {q:"Battery energy is measured in", opts:["kW","kWh","V","A"], a:1},
+      {q:"EV gearbox usually has", opts:["5 gears","6 gears","Single-speed reduction gear","No gears at all"], a:2},
+      {q:"The energy stored in a 10 Ah battery means", opts:["It delivers 10A for 1 hour","It delivers 5A for 2 hour","It delivers 2A for 5 hour","All of these"], a:3},
+      {q:"EV batteries degrade due to", opts:["Cycling & high temp","GPS","Charger cable","Tire pressure"], a:0},
+      {q:"Charging connector for AC in India", opts:["Type 1","Type 2","CCS1","GB/T"], a:1}
+    ];
+
+    let index = 0;
+    let score = 0;
+    let answered = Array(questions.length).fill(false);
+
+    const qcountEl = document.getElementById('qcount');
+    const questionEl = document.getElementById('question');
+    const optionsEl = document.getElementById('options');
+    const scoreEl = document.getElementById('score');
+    const progbar = document.getElementById('progbar');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const finishBtn = document.getElementById('finishBtn');
+    const reviewEl = document.getElementById('review');
+
+    function render(){
+      const q = questions[index];
+      qcountEl.textContent = `Question ${index+1} of ${questions.length}`;
+      progbar.style.width = `${Math.round(((index+1)/questions.length)*100)}%`;
+      questionEl.textContent = `${index+1}. ${q.q}`;
+      optionsEl.innerHTML = '';
+
+      q.opts.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'opt';
+        if(answered[index]) btn.classList.add('disabled');
+        btn.innerHTML = `<div class="letter">${String.fromCharCode(65+i)}</div><div class="text"><strong>${String.fromCharCode(97+i)})</strong> ${escapeHtml(opt)}</div>`;
+        btn.onclick = () => select(i, btn);
+        optionsEl.appendChild(btn);
+      });
+
+      prevBtn.disabled = index===0;
+      nextBtn.disabled = index===questions.length-1;
+    }
+
+    function select(choice, btnEl) {
+      if(answered[index]) return; // disable re-answering
+      answered[index] = true;
+      const correct = questions[index].a;
+      const optionButtons = Array.from(optionsEl.children);
+
+      optionButtons.forEach((b, i) => {
+        b.classList.add('disabled');
+        if(i === correct) {
+          b.classList.add('correct');
+        }
+        if(i === choice && i !== correct) {
+          b.classList.add('wrong');
+        }
+      });
+
+      if(choice === correct) {
+        score += 1;
+        scoreEl.textContent = score;
+        // small success animation
+        try{ btnEl.animate([{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:260}); }catch(e){}
+      } else {
+        // shake wrong option
+        try{ btnEl.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:300}); }catch(e){}
+      }
+
+      // auto-move to next question after short delay
+      setTimeout(()=>{
+        index = Math.min(questions.length-1, index+1);
+        render();
+      }, 700);
+    }
+
+    function escapeHtml(str){
+      return str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    }
+
+    prevBtn.addEventListener('click', ()=>{ index = Math.max(0, index-1); render(); });
+    nextBtn.addEventListener('click', ()=>{ index = Math.min(questions.length-1, index+1); render(); });
+    finishBtn.addEventListener('click', showReview);
+
+    function showReview(){
+      let percent = Math.round((score/questions.length)*100);
+      reviewEl.style.display = 'block';
+      reviewEl.innerHTML = `<strong>Final Score: ${score} / ${questions.length} (${percent}%)</strong><br/><br/>`;
+      reviewEl.innerHTML += `<details><summary style="cursor:pointer">Show answers & explanations</summary><div style='margin-top:8px'>`;
+      questions.forEach((q,i)=>{
+        const correctIndex = q.a;
+        reviewEl.innerHTML += `<div style='padding:8px 0;border-bottom:1px dashed rgba(255,255,255,0.03)'><strong>${i+1}.</strong> ${escapeHtml(q.q)}<br/><em class='small'>Correct: ${String.fromCharCode(97+correctIndex)}) ${escapeHtml(q.opts[correctIndex])}</em></div>`;
+      });
+      reviewEl.innerHTML += `</div></details>`;
+
+      // smooth scroll to review
+      reviewEl.scrollIntoView({behavior:'smooth'});
+    }
+
+    // initial render
+    render();
+  </script>
+</body>
+</html>
